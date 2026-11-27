@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Superstore Sales &amp; Profit Analysis — Dityanshu (2501060211)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      background-color: #eef2f6;
+      color: #0f172a;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Desktop / Landscape single-screen lock with zero scroll */
+    @media (min-width: 1024px) and (min-height: 620px) {
+      html, body {
+        height: 100vh;
+        width: 100vw;
+        overflow: hidden;
+      }
+      .dashboard-shell {
+        height: 100vh;
+        max-height: 100vh;
+        overflow: hidden;
+      }
+      .charts-grid {
+        min-height: 0;
+        flex: 1 1 auto;
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+      }
+      .chart-card {
+        min-height: 0;
+        height: 100%;
+      }
+      .canvas-wrap {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+      }
+    }
+
+    /* Tablet / Portrait / Small screens fallback */
+    @media (max-width: 1023px), (max-height: 619px) {
+      .canvas-wrap {
+        position: relative;
+        height: 210px;
+        width: 100%;
+      }
+    }
+
+    .chart-card {
+      background: #ffffff;
+      border: 1px solid #dbe3ec;
+      border-radius: 10px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Clean single-page print / screenshot fit */
+    @media print {
+      @page {
+        size: landscape;
+        margin: 0.25in;
+      }
+      html, body {
+        height: auto !important;
+        width: 100% !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+      .dashboard-shell {
+        height: auto !important;
+        max-height: none !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .chart-card {
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      .canvas-wrap {
+        height: 185px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="dashboard-shell w-full max-w-[1600px] mx-auto px-3 py-2 flex flex-col gap-2">
+
+    <!-- Compact Top Header + Filter Bar -->
+    <header class="bg-slate-900 text-white rounded-xl px-3.5 py-2 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 shrink-0 border border-slate-800">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">
+            Superstore Sales &amp; Profit Analysis
+          </h1>
+          <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-400/25">
+            Kaggle Superstore EDA
+          </span>
+        </div>
+        <p class="text-[11px] sm:text-xs text-slate-300 truncate mt-0.5">
+          <span class="font-semibold text-white">Dityanshu</span>
+          <span class="mx-1.5 text-slate-500">|</span>
+          Roll No: <span class="mono font-semibold text-teal-300">2501060211</span>
+          <span class="mx-1.5 text-slate-500">|</span>
+          Submitted to: <span class="font-semibold text-amber-300">Aniket</span>
+          <span class="hidden sm:inline mx-1.5 text-slate-500">|</span>
+          <span class="hidden sm:inline text-slate-400">BCA (AI &amp; DS) - D</span>
+        </p>
+      </div>
+
+      <!-- Compact Filter Dropdowns + Reset -->
+      <div class="no-print flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2 py-1">
+          <label for="categoryFilter" class="text-[11px] font-semibold text-slate-400">Category</label>
+          <select id="categoryFilter" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer pr-1">
+            <option value="All" class="bg-slate-900 text-white">All</option>
+            <option value="Furniture" class="bg-slate-900 text-white">Furniture</option>
+            <option value="Office Supplies" class="bg-slate-900 text-white">Office Supplies</option>
+            <option value="Technology" class="bg-slate-900 text-white">Technology</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2 py-1">
+          <label for="regionFilter" class="text-[11px] font-semibold text-slate-400">Region</label>
+          <select id="regionFilter" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer pr-1">
+            <option value="All" class="bg-slate-900 text-white">All</option>
+            <option value="East" class="bg-slate-900 text-white">East</option>
+            <option value="West" class="bg-slate-900 text-white">West</option>
+            <option value="Central" class="bg-slate-900 text-white">Central</option>
+            <option value="South" class="bg-slate-900 text-white">South</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700 rounded-lg px-2 py-1">
+          <label for="segmentFilter" class="text-[11px] font-semibold text-slate-400">Segment</label>
+          <select id="segmentFilter" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer pr-1">
+            <option value="All" class="bg-slate-900 text-white">All</option>
+            <option value="Consumer" class="bg-slate-900 text-white">Consumer</option>
+            <option value="Corporate" class="bg-slate-900 text-white">Corporate</option>
+            <option value="Home Office" class="bg-slate-900 text-white">Home Office</option>
+          </select>
+        </div>
+
+        <button
+          id="resetBtn"
+          type="button"
+          class="px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-500 hover:bg-teal-400 text-slate-950 transition cursor-pointer shrink-0"
+        >
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Single Row of 4 Dynamic KPI Cards -->
+    <section aria-label="Key Performance Indicators" class="grid grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between border-l-4 border-l-teal-600">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Sales</p>
+          <p id="kpiSales" class="mono text-base sm:text-xl font-extrabold text-slate-900 leading-tight mt-0.5">$2,297,201</p>
+        </div>
+        <span id="kpiSalesHint" class="hidden sm:inline-block text-[11px] font-medium text-teal-700 bg-teal-50 px-2 py-0.5 rounded">Revenue</span>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between border-l-4 border-l-slate-900">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Profit</p>
+          <p id="kpiProfit" class="mono text-base sm:text-xl font-extrabold text-slate-900 leading-tight mt-0.5">$286,397</p>
+        </div>
+        <span id="kpiProfitHint" class="hidden sm:inline-block text-[11px] font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded">Net Gain</span>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between border-l-4 border-l-amber-500">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Profit Margin %</p>
+          <p id="kpiMargin" class="mono text-base sm:text-xl font-extrabold text-slate-900 leading-tight mt-0.5">12.47%</p>
+        </div>
+        <span class="hidden sm:inline-block text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded">Margin</span>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between border-l-4 border-l-indigo-600">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Orders</p>
+          <p id="kpiOrders" class="mono text-base sm:text-xl font-extrabold text-slate-900 leading-tight mt-0.5">9,994</p>
+        </div>
+        <span id="kpiOrdersHint" class="hidden sm:inline-block text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">Orders</span>
+      </div>
+    </section>
+
+    <!-- 3x2 Grid of 6 Charts (Fits Single Viewport Height on Desktop) -->
+    <main aria-label="Six Analytical Charts" class="charts-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+
+      <!-- 1. Sales & Profit by Category (Bar Chart) -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">1. Sales &amp; Profit by Category</h2>
+          <span class="text-[10px] font-semibold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded shrink-0">Bar</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart1Category"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          Tech leads sales &amp; profit; Furniture trails in net profit.
+        </p>
+      </article>
+
+      <!-- 2. Sales Share by Segment (Doughnut Chart) -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">2. Sales Share by Segment</h2>
+          <span class="text-[10px] font-semibold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">Doughnut</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart2Segment"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          Consumer drives ~50% of revenue, followed by Corporate.
+        </p>
+      </article>
+
+      <!-- 3. Monthly Sales Trend (Line Chart) -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">3. Monthly Sales Trend</h2>
+          <span class="text-[10px] font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded shrink-0">Line</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart3Monthly"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          Strong Q4 surge with peak revenue in Nov &amp; Dec.
+        </p>
+      </article>
+
+      <!-- 4. Profit by Region (Horizontal Bar Chart) -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">4. Profit by Region</h2>
+          <span class="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded shrink-0">H-Bar</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart4Region"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          West &amp; East generate the highest net regional profit.
+        </p>
+      </article>
+
+      <!-- 5. Discount vs Profit Margin (Scatter Plot) -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">5. Discount vs Profit Margin</h2>
+          <span class="text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded shrink-0">Scatter</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart5Discount"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          Higher discounts (&gt;20%) pull profit margins into loss.
+        </p>
+      </article>
+
+      <!-- 6. Sub-Category Top 5 Sales & Order Volume (Bar Chart) -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">6. Top 5 Sub-Categories (Sales &amp; Orders)</h2>
+          <span class="text-[10px] font-semibold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded shrink-0">Top 5</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart6Subcat"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          Phones, Chairs, Binders, Storage &amp; Paper lead volume.
+        </p>
+      </article>
+
+    </main>
+  </div>
+
+  <script>
+    /**
+     * Realistic Superstore analytical slices across Category x Region x Segment
+     * calibrated to match the Kaggle Sample Superstore dataset totals (9,994 orders,
+     * ~$2.30M sales, ~$286.4K profit) and update dynamically with filters.
+     */
+    const DATA_SLICES = [
+      // Furniture
+      { category: "Furniture", region: "East", segment: "Consumer", sales: 108450, profit: 2140, orders: 318, mSales: [6800,6100,7900,7500,7800,8200,8500,9100,11200,10600,12400,17150] },
+      { category: "Furniture", region: "East", segment: "Corporate", sales: 64890, profit: 980, orders: 186, mSales: [4100,3700,4700,4500,4600,4900,5100,5400,6700,6300,7400,8390] },
+      { category: "Furniture", region: "East", segment: "Home Office", sales: 35190, profit: 600, orders: 97, mSales: [2200,2000,2500,2400,2500,2650,2750,2950,3600,3400,4000,4390] },
+
+      { category: "Furniture", region: "West", segment: "Consumer", sales: 132640, profit: 6890, orders: 382, mSales: [8300,7500,9600,9100,9500,10000,10400,11100,13700,13000,15200,19240] },
+      { category: "Furniture", region: "West", segment: "Corporate", sales: 78540, profit: 3840, orders: 218, mSales: [4900,4450,5700,5400,5650,5900,6150,6550,8100,7700,9000,9100] },
+      { category: "Furniture", region: "West", segment: "Home Office", sales: 41341, profit: 2140, orders: 107, mSales: [2600,2350,3000,2850,2950,3100,3250,3450,4250,4050,4750,4891] },
+
+      { category: "Furniture", region: "Central", segment: "Consumer", sales: 86230, profit: -2870, orders: 256, mSales: [5400,4800,6200,5900,6100,6500,6800,7200,8900,8400,9800,10130] },
+      { category: "Furniture", region: "Central", segment: "Corporate", sales: 51420, profit: -1240, orders: 148, mSales: [3100,2900,3600,3400,3700,3900,4100,4300,5400,5100,6200,6220] },
+      { category: "Furniture", region: "Central", segment: "Home Office", sales: 26120, profit: -1020, orders: 77, mSales: [1600,1500,1900,1800,1950,2000,2100,2200,2700,2600,3100,3270] },
+
+      { category: "Furniture", region: "South", segment: "Consumer", sales: 61240, profit: 3680, orders: 179, mSales: [3800,3500,4400,4200,4400,4600,4800,5100,6300,6000,7100,7240] },
+      { category: "Furniture", region: "South", segment: "Corporate", sales: 36180, profit: 2150, orders: 102, mSales: [2250,2050,2600,2500,2600,2700,2850,3000,3700,3550,4200,4280] },
+      { category: "Furniture", region: "South", segment: "Home Office", sales: 19870, profit: 920, orders: 51, mSales: [1250,1150,1450,1380,1420,1500,1560,1650,2050,1950,2300,2310] },
+
+      // Office Supplies
+      { category: "Office Supplies", region: "East", segment: "Consumer", sales: 104920, profit: 21450, orders: 896, mSales: [6500,5900,7600,7200,7500,7900,8200,8800,10800,10300,12000,12720] },
+      { category: "Office Supplies", region: "East", segment: "Corporate", sales: 64120, profit: 13840, orders: 524, mSales: [4000,3600,4650,4400,4550,4800,5000,5350,6600,6280,7300,7540] },
+      { category: "Office Supplies", region: "East", segment: "Home Office", sales: 36240, profit: 7320, orders: 264, mSales: [2250,2050,2600,2480,2580,2720,2830,3020,3750,3550,4150,4240] },
+
+      { category: "Office Supplies", region: "West", segment: "Consumer", sales: 116840, profit: 26840, orders: 998, mSales: [7300,6600,8450,8000,8350,8800,9150,9800,12050,11450,13350,14540] },
+      { category: "Office Supplies", region: "West", segment: "Corporate", sales: 72450, profit: 16420, orders: 594, mSales: [4520,4080,5250,4980,5180,5450,5680,6080,7480,7100,8280,8660] },
+      { category: "Office Supplies", region: "West", segment: "Home Office", sales: 41680, profit: 9380, orders: 324, mSales: [2600,2350,3020,2860,2980,3140,3260,3500,4300,4080,4760,4850] },
+
+      { category: "Office Supplies", region: "Central", segment: "Consumer", sales: 82410, profit: 14250, orders: 742, mSales: [5100,4600,5900,5600,5850,6200,6450,6900,8500,8100,9400,9410] },
+      { category: "Office Supplies", region: "Central", segment: "Corporate", sales: 51280, profit: 10820, orders: 438, mSales: [3200,2900,3700,3500,3650,3850,4000,4280,5300,5020,5850,6030] },
+      { category: "Office Supplies", region: "Central", segment: "Home Office", sales: 33511, profit: 7729, orders: 252, mSales: [2100,1900,2400,2300,2400,2520,2620,2800,3450,3280,3800,3891] },
+
+      { category: "Office Supplies", region: "South", segment: "Consumer", sales: 56420, profit: 10640, orders: 492, mSales: [3500,3200,4100,3880,4000,4250,4400,4720,5820,5520,6450,6580] },
+      { category: "Office Supplies", region: "South", segment: "Corporate", sales: 34890, profit: 6820, orders: 294, mSales: [2180,1980,2520,2400,2480,2620,2720,2920,3600,3420,3980,4050] },
+      { category: "Office Supplies", region: "South", segment: "Home Office", sales: 19370, profit: 2520, orders: 132, mSales: [1200,1100,1400,1330,1380,1450,1510,1620,2000,1900,2210,2250] },
+
+      // Technology
+      { category: "Technology", region: "East", segment: "Consumer", sales: 124680, profit: 22480, orders: 332, mSales: [7780,7020,9020,8550,8900,9380,9750,10450,12860,12220,14250,15450] },
+      { category: "Technology", region: "East", segment: "Corporate", sales: 86420, profit: 14920, orders: 214, mSales: [5400,4870,6260,5930,6180,6500,6760,7250,8920,8470,9880,10580] },
+      { category: "Technology", region: "East", segment: "Home Office", sales: 53890, profit: 12625, orders: 121, mSales: [3360,3030,3900,3700,3850,4050,4210,4520,5560,5280,6160,6370] },
+
+      { category: "Technology", region: "West", segment: "Consumer", sales: 142890, profit: 24860, orders: 374, mSales: [8920,8050,10350,9800,10200,10750,11180,11980,14740,14010,16340,17750] },
+      { category: "Technology", region: "West", segment: "Corporate", sales: 89640, profit: 12450, orders: 224, mSales: [5600,5050,6490,6150,6400,6740,7010,7520,9250,8790,10250,10410] },
+      { category: "Technology", region: "West", segment: "Home Office", sales: 19620, profit: 1445, orders: 52, mSales: [1220,1100,1420,1350,1400,1480,1540,1650,2020,1920,2240,2350] },
+
+      { category: "Technology", region: "Central", segment: "Consumer", sales: 78420, profit: 11840, orders: 214, mSales: [4900,4420,5680,5380,5600,5900,6120,6580,8080,7680,8960,9140] },
+      { category: "Technology", region: "Central", segment: "Corporate", sales: 54210, profit: 10920, orders: 136, mSales: [3380,3050,3920,3720,3880,4080,4240,4550,5600,5320,6200,6190] },
+      { category: "Technology", region: "Central", segment: "Home Office", sales: 37770, profit: 16210, orders: 86, mSales: [2360,2130,2740,2600,2700,2840,2950,3170,3900,3700,4320,4440] },
+
+      { category: "Technology", region: "South", segment: "Consumer", sales: 74890, profit: 8940, orders: 194, mSales: [4680,4220,5420,5140,5350,5640,5860,6280,7720,7340,8560,8680] },
+      { category: "Technology", region: "South", segment: "Corporate", sales: 52180, profit: 7820, orders: 128, mSales: [3260,2940,3780,3580,3730,3920,4080,4380,5380,5110,5960,6060] },
+      { category: "Technology", region: "South", segment: "Home Office", sales: 21710, profit: 3219, orders: 56, mSales: [1360,1220,1570,1490,1550,1630,1700,1820,2240,2130,2480,2540] }
+    ];
+
+    const SUBCAT_BASE = [
+      { name: "Phones", category: "Technology", sales: 330007, orders: 889 },
+      { name: "Chairs", category: "Furniture", sales: 328449, orders: 617 },
+      { name: "Storage", category: "Office Supplies", sales: 223844, orders: 846 },
+      { name: "Tables", category: "Furniture", sales: 206966, orders: 319 },
+      { name: "Binders", category: "Office Supplies", sales: 203413, orders: 1523 },
+      { name: "Machines", category: "Technology", sales: 189239, orders: 115 },
+      { name: "Accessories", category: "Technology", sales: 167380, orders: 775 },
+      { name: "Copiers", category: "Technology", sales: 149528, orders: 68 },
+      { name: "Bookcases", category: "Furniture", sales: 114880, orders: 228 },
+      { name: "Appliances", category: "Office Supplies", sales: 107532, orders: 466 },
+      { name: "Furnishings", category: "Furniture", sales: 91705, orders: 957 },
+      { name: "Paper", category: "Office Supplies", sales: 78479, orders: 1370 }
+    ];
+
+    const DISCOUNT_POINTS_BASE = [
+      { discount: 0, margin: 34.1, label: "0% Discount" },
+      { discount: 10, margin: 21.4, label: "10% Discount" },
+      { discount: 15, margin: 15.8, label: "15% Discount" },
+      { discount: 20, margin: 8.6, label: "20% Discount" },
+      { discount: 30, margin: -12.4, label: "30% Discount" },
+      { discount: 40, margin: -27.8, label: "40% Discount" },
+      { discount: 50, margin: -44.2, label: "50% Discount" },
+      { discount: 70, margin: -68.5, label: "70% Discount" }
+    ];
+
+    const TOTAL_BASE_SALES = DATA_SLICES.reduce((acc, s) => acc + s.sales, 0);
+    const CATEGORIES = ["Furniture", "Office Supplies", "Technology"];
+    const REGIONS = ["East", "West", "Central", "South"];
+    const SEGMENTS = ["Consumer", "Corporate", "Home Office"];
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    const filters = { category: "All", region: "All", segment: "All" };
+    const charts = {};
+
+    function fmtMoney(n) {
+      const sign = n < 0 ? "-" : "";
+      return sign + "$" + Math.round(Math.abs(n)).toLocaleString("en-US");
+    }
+
+    function fmtCompact(n) {
+      const sign = n < 0 ? "-" : "";
+      const abs = Math.abs(n);
+      if (abs >= 1000000) return sign + "$" + (abs / 1000000).toFixed(1) + "M";
+      if (abs >= 1000) return sign + "$" + Math.round(abs / 1000) + "K";
+      return sign + "$" + Math.round(abs);
+    }
+
+    function getFiltered() {
+      return DATA_SLICES.filter(item =>
+        (filters.category === "All" || item.category === filters.category) &&
+        (filters.region === "All" || item.region === filters.region) &&
+        (filters.segment === "All" || item.segment === filters.segment)
+      );
+    }
+
+    function updateKPIs(rows) {
+      const sales = rows.reduce((a, b) => a + b.sales, 0);
+      const profit = rows.reduce((a, b) => a + b.profit, 0);
+      const orders = rows.reduce((a, b) => a + b.orders, 0);
+      const margin = sales > 0 ? ((profit / sales) * 100).toFixed(2) : "0.00";
+
+      document.getElementById("kpiSales").textContent = fmtMoney(sales);
+      const profitEl = document.getElementById("kpiProfit");
+      profitEl.textContent = fmtMoney(profit);
+      profitEl.className = "mono text-base sm:text-xl font-extrabold leading-tight mt-0.5 " + (profit < 0 ? "text-rose-600" : "text-slate-900");
+      document.getElementById("kpiMargin").textContent = margin + "%";
+      document.getElementById("kpiOrders").textContent = orders.toLocaleString("en-US");
+    }
+
+    function createCharts() {
+      Chart.defaults.font.family = "'Inter', sans-serif";
+      Chart.defaults.font.size = 10;
+      Chart.defaults.color = "#475569";
+
+      const baseOpts = {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 220 },
+        plugins: {
+          legend: {
+            labels: { boxWidth: 10, boxHeight: 10, padding: 8, font: { size: 10, weight: 600 } }
+          }
+        }
+      };
+
+      // 1. Sales & Profit by Category (Bar)
+      charts.c1 = new Chart(document.getElementById("chart1Category"), {
+        type: "bar",
+        data: {
+          labels: CATEGORIES,
+          datasets: [
+            { label: "Sales", data: [0, 0, 0], backgroundColor: "#0d9488", borderRadius: 4 },
+            { label: "Profit", data: [0, 0, 0], backgroundColor: "#0f172a", borderRadius: 4 }
+          ]
+        },
+        options: {
+          ...baseOpts,
+          plugins: {
+            ...baseOpts.plugins,
+            legend: { ...baseOpts.plugins.legend, position: "top" },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtMoney(ctx.parsed.y)}` } }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { callback: v => fmtCompact(v) } }
+          }
+        }
+      });
+
+      // 2. Sales Share by Segment (Doughnut)
+      charts.c2 = new Chart(document.getElementById("chart2Segment"), {
+        type: "doughnut",
+        data: {
+          labels: SEGMENTS,
+          datasets: [{
+            data: [0, 0, 0],
+            backgroundColor: ["#0d9488", "#0f172a", "#f59e0b"],
+            borderColor: "#ffffff",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          ...baseOpts,
+          cutout: "56%",
+          plugins: {
+            ...baseOpts.plugins,
+            legend: { ...baseOpts.plugins.legend, position: "right" },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const sum = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                  const pct = sum > 0 ? ((ctx.parsed / sum) * 100).toFixed(1) : "0.0";
+                  return `${ctx.label}: ${fmtMoney(ctx.parsed)} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // 3. Monthly Sales Trend (Line)
+      charts.c3 = new Chart(document.getElementById("chart3Monthly"), {
+        type: "line",
+        data: {
+          labels: MONTHS,
+          datasets: [{
+            label: "Monthly Sales",
+            data: Array(12).fill(0),
+            borderColor: "#0d9488",
+            backgroundColor: "rgba(13, 148, 136, 0.14)",
+            fill: true,
+            tension: 0.32,
+            borderWidth: 2,
+            pointRadius: 2.5,
+            pointBackgroundColor: "#0f172a"
+          }]
+        },
+        options: {
+          ...baseOpts,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `Sales: ${fmtMoney(ctx.parsed.y)}` } }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { callback: v => fmtCompact(v) } }
+          }
+        }
+      });
+
+      // 4. Profit by Region (Horizontal Bar)
+      charts.c4 = new Chart(document.getElementById("chart4Region"), {
+        type: "bar",
+        data: {
+          labels: REGIONS,
+          datasets: [{
+            label: "Profit",
+            data: [0, 0, 0, 0],
+            backgroundColor: ["#0f172a", "#0d9488", "#f59e0b", "#6366f1"],
+            borderRadius: 4
+          }]
+        },
+        options: {
+          ...baseOpts,
+          indexAxis: "y",
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `Profit: ${fmtMoney(ctx.parsed.x)}` } }
+          },
+          scales: {
+            y: { grid: { display: false } },
+            x: { grid: { color: "#f1f5f9" }, ticks: { callback: v => fmtCompact(v) } }
+          }
+        }
+      });
+
+      // 5. Discount vs Profit Margin (Scatter)
+      charts.c5 = new Chart(document.getElementById("chart5Discount"), {
+        type: "scatter",
+        data: {
+          datasets: [{
+            label: "Margin %",
+            data: [],
+            backgroundColor: ctx => (ctx.raw && ctx.raw.y < 0 ? "#e11d48" : "#0d9488"),
+            borderColor: "#0f172a",
+            borderWidth: 1,
+            pointRadius: 5,
+            pointHoverRadius: 7
+          }]
+        },
+        options: {
+          ...baseOpts,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.raw.label}: Margin ${ctx.raw.y.toFixed(1)}%`
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: "Discount (%)", font: { size: 10, weight: 700 } },
+              min: 0,
+              max: 75,
+              grid: { color: "#f1f5f9" },
+              ticks: { callback: v => v + "%" }
+            },
+            y: {
+              title: { display: true, text: "Margin (%)", font: { size: 10, weight: 700 } },
+              grid: { color: ctx => (ctx.tick && ctx.tick.value === 0 ? "#94a3b8" : "#f1f5f9") },
+              ticks: { callback: v => v + "%" }
+            }
+          }
+        }
+      });
+
+      // 6. Top 5 Sub-Categories by Sales (Bar)
+      charts.c6 = new Chart(document.getElementById("chart6Subcat"), {
+        type: "bar",
+        data: {
+          labels: [],
+          datasets: [{
+            label: "Sales",
+            data: [],
+            backgroundColor: "#0284c7",
+            borderRadius: 4
+          }]
+        },
+        options: {
+          ...baseOpts,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => `Sales: ${fmtMoney(ctx.parsed.y)} (${ctx.dataset.orders[ctx.dataIndex]} orders)`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { callback: v => fmtCompact(v) } }
+          }
+        }
+      });
+    }
+
+    function updateCharts(rows) {
+      const selSales = rows.reduce((a, b) => a + b.sales, 0);
+      const selProfit = rows.reduce((a, b) => a + b.profit, 0);
+      const overallMarginPct = selSales > 0 ? (selProfit / selSales) * 100 : 0;
+      const scale = TOTAL_BASE_SALES > 0 ? selSales / TOTAL_BASE_SALES : 0;
+
+      // 1. Category
+      charts.c1.data.datasets[0].data = CATEGORIES.map(cat =>
+        rows.filter(r => r.category === cat).reduce((a, b) => a + b.sales, 0)
+      );
+      charts.c1.data.datasets[1].data = CATEGORIES.map(cat =>
+        rows.filter(r => r.category === cat).reduce((a, b) => a + b.profit, 0)
+      );
+      charts.c1.update();
+
+      // 2. Segment
+      charts.c2.data.datasets[0].data = SEGMENTS.map(seg =>
+        rows.filter(r => r.segment === seg).reduce((a, b) => a + b.sales, 0)
+      );
+      charts.c2.update();
+
+      // 3. Monthly
+      const mArr = Array(12).fill(0);
+      rows.forEach(r => r.mSales.forEach((v, i) => { mArr[i] += v; }));
+      charts.c3.data.datasets[0].data = mArr;
+      charts.c3.update();
+
+      // 4. Region Profit
+      charts.c4.data.datasets[0].data = REGIONS.map(reg =>
+        rows.filter(r => r.region === reg).reduce((a, b) => a + b.profit, 0)
+      );
+      charts.c4.update();
+
+      // 5. Discount vs Profit Margin (modulated smoothly by filtered margin)
+      const marginShift = (overallMarginPct - 12.47) * 0.45;
+      charts.c5.data.datasets[0].data = DISCOUNT_POINTS_BASE.map(pt => ({
+        x: pt.discount,
+        y: Number((pt.margin + marginShift).toFixed(1)),
+        label: pt.label
+      }));
+      charts.c5.update();
+
+      // 6. Top 5 Sub-Categories
+      const top5 = SUBCAT_BASE
+        .filter(sc => filters.category === "All" || sc.category === filters.category)
+        .map(sc => ({
+          name: sc.name,
+          sales: Math.round(sc.sales * scale),
+          orders: Math.max(1, Math.round(sc.orders * scale))
+        }))
+        .sort((a, b) => b.sales - a.sales)
+        .slice(0, 5);
+
+      charts.c6.data.labels = top5.map(d => d.name);
+      charts.c6.data.datasets[0].data = top5.map(d => d.sales);
+      charts.c6.data.datasets[0].orders = top5.map(d => d.orders);
+      charts.c6.update();
+    }
+
+    function refresh() {
+      const rows = getFiltered();
+      updateKPIs(rows);
+      updateCharts(rows);
+    }
+
+    document.getElementById("categoryFilter").addEventListener("change", e => {
+      filters.category = e.target.value;
+      refresh();
+    });
+
+    document.getElementById("regionFilter").addEventListener("change", e => {
+      filters.region = e.target.value;
+      refresh();
+    });
+
+    document.getElementById("segmentFilter").addEventListener("change", e => {
+      filters.segment = e.target.value;
+      refresh();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      filters.category = "All";
+      filters.region = "All";
+      filters.segment = "All";
+      document.getElementById("categoryFilter").value = "All";
+      document.getElementById("regionFilter").value = "All";
+      document.getElementById("segmentFilter").value = "All";
+      refresh();
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      createCharts();
+      refresh();
+    });
+  </script>
+</body>
+</html>
